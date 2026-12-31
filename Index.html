@@ -7,14 +7,56 @@
   <title>Nonfix.rv.gram</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-black text-white min-h-screen flex flex-col items-center justify-center p-4">
-  <h1 class="text-2xl font-bold mb-4">Nonfix.rv.gram</h1>
-  <p id="status" class="text-gray-400">Завантаження...</p>
+<body class="bg-black text-white min-h-screen flex flex-col">
+
+  <!-- Екран авторизації -->
+  <div id="auth-screen" class="p-6 flex-1 flex flex-col justify-center">
+    <h1 class="text-3xl font-bold mb-6 text-center">Nonfix.rv.gram</h1>
+    
+    <div class="space-y-4">
+      <!-- Вхід за Email -->
+      <div class="bg-gray-900 p-4 rounded-lg">
+        <h2 class="text-sm font-semibold mb-2">Вхід за Email</h2>
+        <input id="email" type="email" placeholder="Email" class="w-full p-2 bg-gray-800 rounded mb-2">
+        <input id="password" type="password" placeholder="Пароль" class="w-full p-2 bg-gray-800 rounded mb-2">
+        <button id="email-signin" class="w-full p-2 bg-blue-600 rounded">Увійти / Зареєструватись</button>
+      </div>
+
+      <!-- Вхід за номером телефону -->
+      <div class="bg-gray-900 p-4 rounded-lg">
+        <h2 class="text-sm font-semibold mb-2">Вхід за номером (UA/RU)</h2>
+        <input id="phone" type="tel" placeholder="+380... або +7..." class="w-full p-2 bg-gray-800 rounded mb-2">
+        <button id="phone-signin" class="w-full p-2 bg-green-600 rounded">Надіслати код</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Головний екран програми (прихований до входу) -->
+  <div id="app-screen" class="hidden flex flex-col h-screen">
+    <!-- Шапка -->
+    <header class="p-4 bg-gray-900 flex justify-between items-center border-b border-gray-800">
+      <span class="font-bold text-lg">Nonfix.rv.gram</span>
+      <button id="signout" class="text-sm bg-red-600 px-3 py-1 rounded">Вийти</button>
+    </header>
+    
+    <!-- Чат -->
+    <div id="messages" class="flex-1 p-4 overflow-y-auto space-y-3">
+      <!-- Тут будуть з'являтися повідомлення -->
+    </div>
+
+    <!-- Поле вводу -->
+    <div class="p-4 bg-gray-900 flex border-t border-gray-800">
+      <input id="message-input" type="text" placeholder="Напишіть повідомлення..." class="flex-1 p-2 bg-gray-800 rounded-l outline-none">
+      <button id="send-btn" class="p-2 bg-blue-600 rounded-r px-4">Надіслати</button>
+    </div>
+  </div>
 
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
-    import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 
+    // Ініціалізація Firebase
     const firebaseConfig = {
       apiKey: "ВАШ_API_KEY",
       authDomain: "ВАШ_PROJECT_ID.firebaseapp.com",
@@ -24,12 +66,94 @@
       appId: "ВАШ_APP_ID"
     };
 
-    try {
-      const app = initializeApp(firebaseConfig);
-      const db = getFirestore(app);
-      document.getElementById('status').innerText = 'База підключена!';
-    } catch (e) {
-      document.getElementById('status').innerText = 'Готово до роботи.';
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    // DOM елементи
+    const authScreen = document.getElementById('auth-screen');
+    const appScreen = document.getElementById('app-screen');
+    const messagesDiv = document.getElementById('messages');
+
+    // Перевірка стану входу
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        authScreen.classList.add('hidden');
+        appScreen.classList.remove('hidden');
+        loadMessages();
+      } else {
+        authScreen.classList.remove('hidden');
+        appScreen.classList.add('hidden');
+      }
+    });
+
+    // Авторизація за Email/Паролем
+    document.getElementById('email-signin').addEventListener('click', () => {
+      const email = document.getElementById('email').value;
+      const pass = document.getElementById('password').value;
+      
+      if(!email || !pass) return alert('Заповніть всі поля');
+
+      signInWithEmailAndPassword(auth, email, pass)
+        .catch(() => {
+          createUserWithEmailAndPassword(auth, email, pass)
+            .catch(e => alert(e.message));
+        });
+    });
+
+    // Спрощена авторизація за номером телефону (для тесту в WebView)
+    document.getElementById('phone-signin').addEventListener('click', () => {
+      const phone = document.getElementById('phone').value;
+      // Перевірка на відповідність кодам UA (+380) або RU (+7)
+      const phoneRegex = /^(\+380|\+7)\d{9,12}$/;
+      
+      if (!phoneRegex.test(phone)) {
+        return alert('Введіть коректний номер (наприклад, +380970000000)');
+      }
+      
+      // В реальному проекті тут має бути Firebase Phone Auth з SMS-кодом
+      // Для швидкого запуску в додатку ми використовуємо номер як ідентифікатор
+      const fakeEmail = `${phone}@nonfix.rv.gram`;
+      const fakePass = 'phone_user_password';
+
+      signInWithEmailAndPassword(auth, fakeEmail, fakePass)
+        .catch(() => {
+          createUserWithEmailAndPassword(auth, fakeEmail, fakePass)
+            .catch(e => alert(e.message));
+        });
+    });
+
+    // Вихід
+    document.getElementById('signout').addEventListener('click', () => signOut(auth));
+
+    // Відправка повідомлення
+    document.getElementById('send-btn').addEventListener('click', () => {
+      const input = document.getElementById('message-input');
+      const text = input.value;
+      if (text.trim() === '') return;
+
+      addDoc(collection(db, 'messages'), {
+        text: text,
+        sender: auth.currentUser.email.replace('@nonfix.rv.gram', ''),
+        createdAt: new Date()
+      });
+      input.value = '';
+    });
+
+    // Завантаження повідомлень у реальному часі
+    function loadMessages() {
+      const q = query(collection(db, 'messages'), orderBy('createdAt', 'asc'));
+      onSnapshot(q, (snapshot) => {
+        messagesDiv.innerHTML = '';
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          const p = document.createElement('div');
+          p.className = 'bg-gray-800 p-3 rounded-lg max-w-xs';
+          p.innerHTML = `<p class="text-xs text-gray-400 mb-1">${data.sender}</p><p>${data.text}</p>`;
+          messagesDiv.appendChild(p);
+        });
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      });
     }
   </script>
 </body>
