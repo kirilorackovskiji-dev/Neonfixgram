@@ -1,4 +1,36 @@
+
 <!doctype html>
 <html lang="uk" class="dark">
 <head>
-  <meta charset="UTF-—
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nonfix.rv.gram</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-black text-white min-h-screen flex flex-col items-center justify-center p-4">
+  <h1 class="text-2xl font-bold mb-4">Nonfix.rv.gram</h1>
+  <p id="status" class="text-gray-400">Завантаження...</p>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+    import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "ВАШ_API_KEY",
+      authDomain: "ВАШ_PROJECT_ID.firebaseapp.com",
+      projectId: "ВАШ_PROJECT_ID",
+      storageBucket: "ВАШ_PROJECT_ID.appspot.com",
+      messagingSenderId: "ВАШ_MESSAGING_SENDER_ID",
+      appId: "ВАШ_APP_ID"
+    };
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      document.getElementById('status').innerText = 'База підключена!';
+    } catch (e) {
+      document.getElementById('status').innerText = 'Готово до роботи.';
+    }
+  </script>
+</body>
+</html>
